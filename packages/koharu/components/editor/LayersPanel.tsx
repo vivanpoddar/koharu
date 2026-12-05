@@ -234,7 +234,7 @@ export function LayersPanel() {
                   }
                   onToggle={() => send(setVisibility, [layer.id], !layer.visible, null)}
                   onLock={() => send(setLocked, [layer.id], !layer.locked)}
-                  movable={!isLockedLayer(placed)}
+                  locked={isLockedLayer(placed)}
                   carried={[...placed.ancestors, layer].some(({ id }) => drag?.layers.includes(id))}
                   drop={drag?.drop?.target === layer.id ? drag.drop.zone : undefined}
                   onDelete={() => deletion.mutate(layer.id)}
@@ -268,7 +268,7 @@ function LayerRow({
   onPick,
   onToggle,
   onLock,
-  movable,
+  locked,
   carried,
   drop,
   onDelete,
@@ -285,8 +285,8 @@ function LayerRow({
   onPick: (part: Part, toggle: boolean) => void
   onToggle: () => void
   onLock: () => void
-  /** Whether it can be dragged: not locked, nor in a locked layer. */
-  movable: boolean
+  /** Whether it or a layer it is in is locked: then it can't be dragged, faded or deleted. */
+  locked: boolean
   /** Whether the drag in progress carries it. */
   carried: boolean
   /** Where the drag in progress would put its layers relative to this row's layer in the scene:
@@ -299,7 +299,7 @@ function LayerRow({
   const detail = t(`layers.kinds.${layer.kind}`)
   const Icon = layerIcon(layer)
   const block = isBlockLayer(layer) ? layer : null
-  const handle = useDraggable({ id: layer.id, disabled: !movable })
+  const handle = useDraggable({ id: layer.id, disabled: locked })
   const target = useDroppable({ id: layer.id })
   return (
     <div
@@ -389,7 +389,7 @@ function LayerRow({
         </div>
         {expanded && (
           <div className='animate-in duration-150 fade-in slide-in-from-top-1 motion-reduce:animate-none'>
-            <LayerEditor layer={layer} onDelete={layer.locked ? undefined : onDelete} />
+            <LayerEditor layer={layer} locked={locked} onDelete={locked ? undefined : onDelete} />
           </div>
         )}
       </div>
@@ -397,7 +397,15 @@ function LayerRow({
   )
 }
 
-function LayerEditor({ layer, onDelete }: { layer: Layer; onDelete?: () => void }) {
+function LayerEditor({
+  layer,
+  locked,
+  onDelete,
+}: {
+  layer: Layer
+  locked: boolean
+  onDelete?: () => void
+}) {
   const { t } = useTranslation()
   const name = localizedLayerName(layer, 0, t)
   const [opacity, setOpacity] = useState(layer.opacity * 100)
@@ -430,7 +438,7 @@ function LayerEditor({ layer, onDelete }: { layer: Layer; onDelete?: () => void 
             max={100}
             step={1}
             value={opacity}
-            disabled={layer.locked}
+            disabled={locked}
             className='[&_[data-slot=slider-thumb]]:size-2'
             onValueChange={setOpacity}
             onValueCommitted={(next) => fade.mutate(next)}

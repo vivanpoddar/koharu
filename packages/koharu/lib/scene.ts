@@ -17,9 +17,11 @@ import {
 
 import {
   isBlockLayer,
+  isLockedLayer,
   isTextLayer,
   letteringOf,
   outermostLayers,
+  walkLayers,
   type Move,
   type Part,
 } from './document'
@@ -70,10 +72,13 @@ export function deleteLayers(layers: LayerId[]): Promise<Change> {
 }
 
 /** What Delete does when the page has the keys: deletes the selected layers with those inside
- * them. A block's selected part goes only with its block; the eraser clears a clean-up, and hiding
- * a mask stops it limiting the clean-up. */
+ * them, but not a locked one or one in a locked layer. A block's selected part goes only with its
+ * block; the eraser clears a clean-up, and hiding a mask stops it limiting the clean-up. */
 export async function deleteSelection(selected: LayerId[], layers: Layer[]): Promise<void> {
-  const outermost = outermostLayers(layers, selected)
+  const locked = walkLayers(layers)
+    .filter(isLockedLayer)
+    .map(({ layer }) => layer.id)
+  const outermost = outermostLayers(layers, selected).filter((layer) => !locked.includes(layer))
   if (outermost.length) await deleteLayers(outermost)
 }
 
